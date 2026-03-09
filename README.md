@@ -1,1143 +1,640 @@
-# Replica Pages AI Landing Page Builder — Product Requirements Document
+# Replica Pages AI Landing Page Builder
 
-**Date:** March 6, 2026
-**Author:** Product & Engineering
-**Version:** 1.0
-**Status:** Draft
+Replica Pages is an AI-powered landing page platform. Build pages by pasting URLs, uploading screenshots, and describing what you want — the AI synthesizes your inspirations into a complete, editable page. Also supports HTML import, drag-and-drop editing, forms, and publishing to demo or custom domains.
 
----
+## AI Builder (Inspiration-first workflow)
 
-## Table of Contents
+1. Go to **Pages** → **AI builder**
+2. Paste URLs or upload screenshots as inspirations
+3. Describe what you like about each and your page goal
+4. Click **Generate page** — Claude creates a landing page
+5. Re-prompt to refine, then **Open in editor** to fine-tune
+6. Add your Anthropic API key in **Settings** (BYO key, stored encrypted)
 
-1. [Vision & Problem Statement](#1-vision--problem-statement)
-2. [Core Workflow — Inspiration-First AI Builder](#2-core-workflow--inspiration-first-ai-builder)
-3. [User Personas](#3-user-personas)
-4. [System Architecture](#4-system-architecture)
-5. [Feature Spec: Inspiration Chat Interface](#5-feature-spec-inspiration-chat-interface)
-6. [Feature Spec: AI Generation Engine](#6-feature-spec-ai-generation-engine)
-7. [Feature Spec: Visual Editor (Instapage Parity)](#7-feature-spec-visual-editor-instapage-parity)
-8. [Feature Spec: Re-Prompting & Iterative Editing](#8-feature-spec-re-prompting--iterative-editing)
-9. [Feature Spec: Element Catalog](#9-feature-spec-element-catalog)
-10. [Feature Spec: Typography, Color & Style Systems](#10-feature-spec-typography-color--style-systems)
-11. [Feature Spec: Page-Level Settings](#11-feature-spec-page-level-settings)
-12. [Feature Spec: Responsive & Mobile Editing](#12-feature-spec-responsive--mobile-editing)
-13. [Feature Spec: Platform Features](#13-feature-spec-platform-features)
-14. [Feature Spec: Claude API Integration](#14-feature-spec-claude-api-integration)
-15. [Non-Functional Requirements](#15-non-functional-requirements)
-16. [Implementation Phases](#16-implementation-phases)
-17. [Success Metrics](#17-success-metrics)
-18. [Appendix: Instapage Feature Inventory](#appendix-instapage-feature-inventory)
+## Quick start
 
----
+```bash
+# Install dependencies
+npm install
 
-## 1. Vision & Problem Statement
+# Set up environment (copy from .env.example)
+cp .env.example .env
 
-### The Problem
+# Generate Prisma client and run migrations
+npm run db:generate
+npm run db:migrate
 
-Today's landing page builders fall into two camps:
-
-**Drag-and-drop builders (Instapage, Unbounce, Leadpages)** give marketers pixel-perfect control but require them to start from a blank canvas or rigid template. Building a page that looks like a combination of things you've seen elsewhere means manually recreating each element — a slow, skill-dependent process.
-
-**AI app builders (Lovable, Bolt, v0)** let you describe what you want in natural language and get a working prototype fast, but they produce generic code-based outputs, not conversion-optimized landing pages with forms, A/B testing, analytics, and publishing infrastructure.
-
-Neither lets you do the thing that's most natural: *point at what you like across multiple sources and say "combine these into my page."*
-
-### The Vision
-
-Replica Pages is an AI-powered landing page builder where the core workflow starts with a conversation. You upload screenshots, paste URLs, attach HTML files — your design inspirations from anywhere — and describe what you like about each one. The AI synthesizes those inspirations into a complete, editable landing page. Then you keep talking to refine it, or switch to a full visual editor with every property control a marketer expects.
-
-The key differentiator: **you tell it what you like about different pages, and it integrates those elements together for you.** Not a template. Not a single-source clone. A synthesis of your taste applied to your goals.
-
-### How This Is Different
-
-| Capability | Instapage | Lovable | Replica Pages |
-|---|---|---|---|
-| Pixel-perfect visual editor | ✅ Full | ❌ Code only | ✅ Full |
-| AI generation from prompt | ❌ | ✅ | ✅ |
-| Multi-source inspiration synthesis | ❌ | ❌ | ✅ Core workflow |
-| Re-promptable iterative editing | ❌ | ✅ | ✅ |
-| URL/screenshot/HTML inspiration input | ❌ | ❌ | ✅ |
-| "What I like about this" annotations | ❌ | ❌ | ✅ |
-| Landing page infrastructure (forms, A/B, analytics) | ✅ | ❌ | ✅ |
-| Conversion optimization features | ✅ | ❌ | ✅ |
-| BYO API key (Claude) | N/A | No (proprietary) | ✅ |
-
----
-
-## 2. Core Workflow — Inspiration-First AI Builder
-
-This is the primary user journey and the product's central differentiator. Everything else supports this.
-
-### Phase 1: Inspiration Collection (Chat Interface)
-
-The user opens a new page project and lands in a full-screen chat interface — not an editor, not a template picker. This is where the creative process begins.
-
-**Step 1 — Upload & Describe Inspirations**
-
-The user provides design inspirations through any combination of:
-
-- **URLs** — Paste a link to any webpage. The system fetches it, renders a preview thumbnail, and extracts the HTML/CSS structure. The user then annotates: *"I love the hero section on this one — the big bold headline overlaying the background image, and how the CTA button has a subtle gradient."*
-- **Screenshots** — Upload PNG/JPG/WebP images. The system uses Claude's vision to analyze layout, typography, color palette, spacing, and component structure. The user annotates: *"This has the exact form layout I want — two columns, fields on the left, trust badges on the right."*
-- **HTML files** — Upload raw .html files (or .mhtml). The system parses the DOM to extract exact structure, styles, fonts, and content patterns. The user annotates: *"Use the footer structure from this one."*
-- **Figma links** — Paste a Figma share URL. The system extracts the design via Figma API. The user annotates: *"This is our brand guideline — use these colors and fonts."*
-
-Each inspiration appears as a card in the chat with a visual preview. Below each card, the user writes (or voice-dictates) what they like about it. They can also click regions of the preview to highlight specific areas they're referencing.
-
-**Step 2 — Describe the Goal**
-
-After uploading 1–10+ inspirations, the user describes the page they want:
-
-> "I'm building a landing page for our new AI analytics product. Target audience is VP-level marketing leaders. I want the hero section from Inspiration #1 but with our brand colors from #4. Use the social proof layout from #2 — the logo bar plus the testimonial cards. The form should follow #3's layout but only ask for name, email, and company. Overall tone should be clean and enterprise, not startup-y."
-
-**Step 3 — AI Synthesis & First Draft**
-
-The system sends the inspirations (as images + extracted HTML + user annotations + goal description) to Claude, which generates a complete landing page. The user sees:
-
-- A live, interactive preview of the generated page (right panel)
-- The chat continues on the left panel
-- A summary of what was synthesized from each inspiration: *"Hero layout adapted from Inspiration #1, color palette from #4, social proof section from #2, form structure from #3"*
-
-### Phase 2: Iterative Re-Prompting (Conversational Editing)
-
-The user stays in the chat to refine. This works exactly like Lovable's re-prompting model but applied to landing pages:
-
-- *"Make the headline bigger and change it to 'Turn Data Into Decisions'"*
-- *"The CTA button should be more prominent — make it our brand orange and increase the size"*
-- *"Add a pricing comparison table below the testimonials"*
-- *"Actually, I found another page I like — [pastes URL] — use the FAQ accordion style from this one"* (new inspirations can be added at any time)
-- *"Move the form above the fold"*
-- *"This looks too busy. Simplify — remove the logo bar and reduce the testimonials to just two"*
-
-Each prompt produces a visible diff in the preview. The user can undo any change, branch into alternatives ("show me two versions of this hero"), or accept and move on.
-
-### Phase 3: Visual Editor (Fine-Tuning)
-
-When the user is happy with the overall structure and wants pixel-level control, they click "Open in Editor" to enter the full visual editor — an Instapage-grade drag-and-drop canvas with complete property panels for every element. The chat panel remains accessible as a slide-over so they can switch between AI prompting and manual editing at any time.
-
-Changes made in the visual editor are reflected in the AI's understanding, so subsequent prompts account for manual edits.
-
-### Phase 4: Publish
-
-Standard landing page publishing flow: custom domain, UTM tracking, form integration, analytics, A/B testing.
-
----
-
-## 3. User Personas
-
-### Primary: Marketing Manager (Non-Technical)
-
-**Name:** Sarah
-**Role:** Demand gen manager at a B2B SaaS company
-**Pain:** Spends 2–4 hours building each landing page in Instapage. Often has a folder of bookmarked pages she likes but can't efficiently translate that taste into her own pages. Relies on a designer for anything beyond template tweaks.
-**Goal:** Build a professional landing page in 15 minutes by showing the AI what she likes and describing what she wants.
-
-### Secondary: Growth Marketer (Semi-Technical)
-
-**Name:** Marcus
-**Role:** Growth lead running 20+ ad campaigns simultaneously
-**Pain:** Needs landing page variants fast — different heroes for different audiences, localized versions, seasonal updates. Current workflow is clone-and-modify in Instapage, which still takes 30+ minutes per variant.
-**Goal:** Generate page variants from a single set of inspirations by re-prompting: "Now make a version targeting enterprise buyers" / "Now make a version for the healthcare vertical."
-
-### Tertiary: Agency Designer
-
-**Name:** Priya
-**Role:** Runs a digital marketing agency building landing pages for clients
-**Pain:** Clients send mood boards, competitor links, and vague briefs. Translating "I want something like these but for our brand" into a real page is the most time-consuming part of client work.
-**Goal:** Upload the client's inspiration links and brief, get a first draft in seconds, then fine-tune in the visual editor and present to the client for feedback.
-
----
-
-## 4. System Architecture
-
-### High-Level Architecture
-
-```
-┌──────────────────────────────────────────────────────────────────┐
-│                        CLIENT (React + Vite + TypeScript)        │
-│                                                                  │
-│  ┌─────────────┐  ┌──────────────┐  ┌─────────────────────────┐ │
-│  │ Chat Panel   │  │ Live Preview │  │ Visual Editor (Canvas)  │ │
-│  │             │  │              │  │                         │ │
-│  │ Inspiration │  │ Real-time    │  │ Drag & drop, property   │ │
-│  │ uploads     │  │ page render  │  │ panels, all element     │ │
-│  │ URL inputs  │  │ (iframe)     │  │ controls                │ │
-│  │ Annotations │  │              │  │                         │ │
-│  │ Re-prompts  │  │ Diff overlay │  │ Freeform canvas mode    │ │
-│  └─────────────┘  └──────────────┘  └─────────────────────────┘ │
-└──────────────┬───────────────────────────────┬──────────────────┘
-               │                               │
-               ▼                               ▼
-┌──────────────────────────┐    ┌────────────────────────────────┐
-│     API SERVER (Node.js) │    │    PAGE RENDERER (SSR/SSG)     │
-│                          │    │                                │
-│  • Inspiration processor │    │  • HTML/CSS generation         │
-│  • URL fetcher + parser  │    │  • Published page serving      │
-│  • Screenshot renderer   │    │  • CDN distribution            │
-│  • Chat session manager  │    │  • Form submission endpoint    │
-│  • Claude API proxy      │    │  • Analytics pixel             │
-│  • Page CRUD             │    └────────────────────────────────┘
-│  • A/B test engine       │
-│  • Form submissions      │
-│  • Publishing pipeline   │
-└──────────┬───────────────┘
-           │
-           ▼
-┌──────────────────────────┐
-│    CLAUDE API (Anthropic) │
-│                          │
-│  • Vision (screenshots)  │
-│  • HTML analysis         │
-│  • Page generation       │
-│  • Iterative editing     │
-│  • Content writing       │
-│  User's own API key      │
-└──────────────────────────┘
+# Start dev server (API + web)
+npm run dev
 ```
 
-### Key Technology Decisions
+- **API**: http://localhost:3001
+- **Web**: http://localhost:5173
 
-**Frontend:** React 18 + Vite + TypeScript + Tailwind CSS (same stack as current Replica Pages). Visual editor uses custom canvas with @dnd-kit/core for drag-and-drop.
+## Environment variables
 
-**AI Backend:** Claude API (Anthropic). Users provide their own API key. The system uses Claude's vision capabilities for screenshot analysis, extended thinking for complex page generation, and streaming for real-time generation feedback.
+| Variable | Description |
+|----------|-------------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `SESSION_SECRET` | Secret for session signing (required in production) |
+| `WEB_URL` | Frontend URL (e.g. http://localhost:5173) |
+| `API_URL` | API URL (e.g. http://localhost:3001) |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+| `CNAME_TARGET` | CNAME target for custom domains (e.g. cname.replicapages.io) |
+| `ENCRYPTION_KEY` | 64-char hex string for encrypting API keys (generate: `openssl rand -hex 32`) |
+| `BYPASS_AUTH_LOCALHOST` | Set to `1` to skip Google OAuth on localhost (dev only) |
 
-**Inspiration Processing Pipeline:**
-1. **URL input** → Headless browser (Playwright) fetches the page → captures full-page screenshot → extracts clean HTML/CSS → stores both
-2. **Screenshot input** → Stored as-is → sent to Claude Vision for layout analysis
-3. **HTML file input** → Parsed with DOMParser → cleaned/sanitized → structure extracted
-4. **Figma link input** → Figma API extracts design data → rendered as image + structured layout data
+See `.env.example` for full list.
 
-**Page Representation:** Pages are stored as a structured JSON document (block tree) that can be rendered to HTML/CSS for preview/publishing and edited by both the AI and the visual editor. This is the single source of truth.
+## Commands
 
-```typescript
-interface PageDocument {
-  id: string;
-  version: number;
-  settings: PageSettings;
-  blocks: Block[];
-  history: ChangeRecord[];
-  inspirations: Inspiration[];
-  chatHistory: ChatMessage[];
-}
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start API and web in dev mode |
+| `npm run build` | Build all packages |
+| `npm run test` | Run tests in api and web packages |
+| `npm run lint` | Type-check all packages |
+| `npm run db:generate` | Generate Prisma client |
+| `npm run db:migrate` | Run database migrations |
+| `npm run db:push` | Push schema to database (dev) |
 
-interface Block {
-  id: string;
-  type: BlockType;
-  properties: Record<string, any>;
-  styles: StyleMap;
-  children?: Block[];
-  responsiveOverrides?: ResponsiveOverrides;
-  aiMetadata?: {
-    sourceInspiration?: string;
-    generatedBy?: string;
-    lastModifiedBy: 'ai' | 'user';
-  };
-}
+## Tests
+
+```bash
+# Run all tests
+npm run test
+
+# Run API tests only
+npm run test -w @replica-pages/api
+
+# Run web tests only
+npm run test -w @replica-pages/web
 ```
 
----
+## Documentation
 
-## 5. Feature Spec: Inspiration Chat Interface
-
-### 5.1 Chat Panel Layout
-
-The chat interface is the first screen for a new page project. It occupies the left portion of a split-screen layout (resizable, default 40/60 split with the preview panel).
-
-**REQ-CHAT-001** (P0): Full-height chat panel with message history, input field, and attachment controls.
-
-**REQ-CHAT-002** (P0): Input field supports:
-- Text entry (multi-line, Shift+Enter for newlines)
-- File attachment button (accepts PNG, JPG, WebP, GIF, HTML, MHTML, PDF)
-- URL paste detection (auto-detects URLs in text and offers to fetch them)
-- Drag-and-drop anywhere in the chat to upload files
-- Voice input button (speech-to-text via Web Speech API or Whisper)
-
-**REQ-CHAT-003** (P0): When a URL is pasted, the system automatically:
-1. Fetches the page using a headless browser
-2. Captures a full-page screenshot
-3. Extracts the HTML structure (cleaned, no scripts)
-4. Displays a preview card in the chat showing the screenshot with the URL as title
-5. Prompts the user: "What do you like about this page?"
-
-**REQ-CHAT-004** (P0): When an image is uploaded, the system displays it as an expandable thumbnail in the chat and prompts the user to describe what they like about it.
-
-**REQ-CHAT-005** (P1): When an HTML file is uploaded, the system renders it in a sandboxed iframe, captures a screenshot for preview, and extracts the DOM structure.
-
-**REQ-CHAT-006** (P2): Figma link support — when a Figma share URL is pasted, the system fetches the design via the Figma REST API and renders a preview.
-
-### 5.2 Inspiration Cards
-
-Each inspiration (URL, image, HTML file, Figma link) becomes an Inspiration Card in the chat.
-
-**REQ-INSP-001** (P0): Inspiration cards display:
-- Thumbnail preview (clickable to expand full-size in a lightbox)
-- Source label (URL / uploaded image / HTML file / Figma)
-- User annotation text (what they like about it)
-- Numbered badge (#1, #2, etc.) for easy reference in prompts
-- Delete button to remove from the inspiration set
-
-**REQ-INSP-002** (P1): Click-to-annotate — users can click on a region of the inspiration preview to place a pin/highlight, then type an annotation tied to that specific area. Example: *[clicks on the hero section] "Love this headline treatment — large serif font on a dark background."*
-
-**REQ-INSP-003** (P1): Annotation categories — users can tag what aspect they like:
-- Layout / Structure
-- Typography / Fonts
-- Color palette
-- Imagery style
-- Specific component (hero, form, nav, footer, testimonials, etc.)
-- Overall vibe / tone
-
-**REQ-INSP-004** (P0): All inspirations are persisted with the page project and accessible throughout the editing session. New inspirations can be added at any time, even after the initial generation.
-
-### 5.3 Goal Description
-
-**REQ-GOAL-001** (P0): After at least one inspiration is provided, a "Describe your page" prompt appears. The user writes a free-form description of what they want. This supports:
-- Target audience description
-- Page purpose (lead gen, product launch, event registration, etc.)
-- Tone and style preferences
-- Specific content requirements
-- References to inspiration numbers ("Use the hero from #1 with colors from #3")
-
-**REQ-GOAL-002** (P1): Smart prompting assistance — if the user's description is vague, the AI asks clarifying questions before generating:
-- "What's the primary call-to-action?"
-- "What industry is this for?"
-- "Should this feel more corporate/enterprise or modern/startup?"
-- "Do you have specific copy, or should I generate placeholder text?"
-
-**REQ-GOAL-003** (P2): Goal templates — pre-built starting prompts for common page types:
-- Lead generation landing page
-- Product launch page
-- Event/webinar registration
-- Pricing page
-- Coming soon / waitlist page
-- App download page
-
-### 5.4 Inspiration Processing Pipeline
-
-**REQ-PIPE-001** (P0): URL fetching renders the target page in a headless Chromium browser (Playwright) to capture JavaScript-rendered content, not just static HTML.
-
-**REQ-PIPE-002** (P0): Extracted HTML is sanitized: all `<script>` tags removed, inline event handlers stripped, external resource URLs resolved to absolute paths, tracking pixels removed.
-
-**REQ-PIPE-003** (P1): The system extracts structured metadata from each inspiration:
-- Color palette (top 5–8 colors used)
-- Font families and sizes used
-- Layout structure (sections, columns, grid patterns)
-- Component inventory (hero, nav, form, footer, testimonials, etc.)
-- Image treatment (overlays, rounded corners, aspect ratios)
-
-**REQ-PIPE-004** (P1): Rate limiting and caching — fetched URLs are cached for 24 hours. Maximum 20 inspirations per project. URL fetch timeout of 30 seconds.
-
-**REQ-PIPE-005** (P2): Competitor detection — if a URL is from a known landing page builder (Instapage, Unbounce, Leadpages, Webflow), the system notes this and adjusts extraction logic for common builder patterns.
+See [docs/README.md](docs/README.md) for architecture, HTML import, UTM flow, and block library documentation.
 
 ---
 
-## 6. Feature Spec: AI Generation Engine
+# PRD: Replica Pages, Responsive Landing Pages from HTML Import or Drag and Drop Builder, Existing Form Mapping plus Native Forms, Multi-Channel Publishing, Script Allowlists, Admin Domains Workflow, and Google OAuth Provisioning
 
-### 6.1 Initial Page Generation
-
-**REQ-GEN-001** (P0): Given 1+ inspirations with annotations and a goal description, generate a complete landing page as a structured block tree (PageDocument JSON).
-
-**REQ-GEN-002** (P0): The generation prompt sent to Claude includes:
-1. All inspiration images (as base64 or URLs) for Claude Vision analysis
-2. Extracted HTML snippets from URL-sourced inspirations
-3. User annotations for each inspiration, tagged by area if applicable
-4. The goal description
-5. The page document schema so Claude outputs valid JSON
-6. System instructions on landing page best practices (conversion optimization, above-the-fold hierarchy, form placement, mobile responsiveness)
-
-**REQ-GEN-003** (P0): Generation produces:
-- Complete page structure (header → hero → body sections → CTA → footer)
-- Real content (not lorem ipsum) based on the goal description — headlines, subheadlines, body copy, CTA text, form labels
-- Styles derived from inspiration analysis — colors, fonts, spacing, layout patterns
-- Responsive considerations (mobile breakpoints defined)
-- Metadata about which inspiration influenced each section
-
-**REQ-GEN-004** (P0): Streaming generation — the preview panel updates in real-time as blocks are generated, top-to-bottom, so the user sees progress rather than waiting for a complete result.
-
-**REQ-GEN-005** (P1): Generation alternatives — after the initial generation, offer: "Want to see a different take? I can generate an alternative version emphasizing [different aspect]."
-
-**REQ-GEN-006** (P1): Inspiration attribution — each generated block carries metadata about which inspiration(s) influenced it. This is visible in the editor as a subtle badge: "Inspired by #2".
-
-### 6.2 Synthesis Logic
-
-This is the core differentiator. The AI doesn't just clone one page — it synthesizes elements across multiple inspirations based on user guidance.
-
-**REQ-SYN-001** (P0): When a user says "Use the hero from #1 but with colors from #3", the system:
-1. Analyzes Inspiration #1's hero section (layout, typography hierarchy, image treatment, CTA placement)
-2. Extracts the color palette from Inspiration #3
-3. Generates a hero section that follows #1's structural pattern but uses #3's color scheme
-4. Adapts content to the user's goal description
-
-**REQ-SYN-002** (P0): When multiple inspirations contribute to the same section (e.g., "I like the testimonials from both #2 and #5"), the system merges them intelligently — e.g., using #2's card layout with #5's star rating display.
-
-**REQ-SYN-003** (P1): When no specific inspiration is referenced for a section, the system infers the best approach from the overall tone set by the inspirations and the goal description.
-
-**REQ-SYN-004** (P1): Style consistency enforcement — even when synthesizing from 5+ very different inspirations, the generated page should feel cohesive. The system establishes a unified color palette, typography scale, and spacing rhythm derived from the weighted average of inspirations (with the user's brand inspiration weighted highest if identified).
-
-### 6.3 Content Generation
-
-**REQ-CONTENT-001** (P0): Headlines and subheadlines are generated to match the goal and audience, not copied from inspirations.
-
-**REQ-CONTENT-002** (P1): Generated copy follows conversion copywriting best practices: benefit-driven headlines, clear value propositions, urgency/social proof elements, action-oriented CTAs.
-
-**REQ-CONTENT-003** (P1): If the user provides their own copy in the goal description or subsequent prompts, it's used verbatim.
-
-**REQ-CONTENT-004** (P2): Tone matching — if the user says "make it sound enterprise" or "casual and friendly," the copy adjusts accordingly.
+## Document control
+- Product: Replica Pages (working name)
+- Owner: Jacob Nikolau
+- Status: Draft
+- Last updated: 2026-03-05
+- Version: 0.7
 
 ---
 
-## 7. Feature Spec: Visual Editor (Instapage Parity)
+## 1) Executive summary
 
-The visual editor must match Instapage's full editing capability. This section references the complete Instapage feature inventory from hands-on testing.
+Replica Pages is a landing page platform that lets teams:
 
-### 7.1 Canvas Model
+- Import an existing landing page via HTML upload and replicate it as a hosted page.
+- Edit pages in a modern drag and drop builder with responsive-by-design output that resizes intuitively across devices and browsers.
+- Standardize lead capture so that forms, whether already present in imported HTML (mapped and hooked) or added as new native forms, route through the same predictable backend data flow.
+- Publish through multiple methods modeled on what teams expect from modern landing page platforms:
+  - Custom domain publishing via CNAME on a subdomain
+  - Path publishing through WordPress and Drupal
+  - Demo domain publishing for testing
+  - Webflow-friendly subdomain publishing
+  - Optional Webflow Data API CMS publishing with restricted overwrite rules
+  - Optional embedding
+  - Optional path hosting via reverse proxy (advanced)
+- Support operational publishing features:
+  - Scheduling (publish, unpublish, timed updates)
+  - Custom 404 per publish target
+  - URL redirects
+  - Security headers and embedding controls
+  - SSL and HTTPS handling with common DNS edge cases like Cloudflare proxying and CAA records
 
-**REQ-CANVAS-001** (P0): Freeform pixel-perfect canvas — every element has absolute X, Y, Width, Height positioning, matching Instapage's canvas model.
-
-**REQ-CANVAS-002** (P0): Section-based vertical structure — pages are composed of horizontal sections that stack vertically. Within each section, elements are positioned freely on a pixel grid.
-
-**REQ-CANVAS-003** (P0): Grid snapping — elements snap to an alignment grid (configurable: 8px, 16px, or custom). Smart guides appear showing alignment to other elements (center, edge, equal spacing).
-
-**REQ-CANVAS-004** (P1): Ruler and guide system — draggable horizontal and vertical guides, plus ruler markings on top and left edges.
-
-**REQ-CANVAS-005** (P1): Zoom controls — zoom in/out (25%–400%), fit-to-width, fit-to-page. Keyboard shortcuts (Cmd+/Cmd-).
-
-### 7.2 Element Selection & Manipulation
-
-**REQ-SELECT-001** (P0): Click to select any element. Selected element shows resize handles (8 points: corners + midpoints), a bounding box, and the property panel populates.
-
-**REQ-SELECT-002** (P0): Drag to move. Real-time position feedback. Smart guides during drag.
-
-**REQ-SELECT-003** (P0): Resize via handles. Shift+drag to maintain aspect ratio. Alt+drag to resize from center.
-
-**REQ-SELECT-004** (P1): Multi-select via Shift+click or marquee selection (drag on empty canvas area). Group actions: align, distribute, group/ungroup.
-
-**REQ-SELECT-005** (P1): Right-click context menu: Cut, Copy, Paste, Duplicate, Delete, Bring Forward, Send Backward, Lock, Group.
-
-**REQ-SELECT-006** (P1): Keyboard shortcuts: Delete/Backspace to remove, Cmd+D to duplicate, arrow keys to nudge (1px; Shift+arrow for 10px), Cmd+Z/Cmd+Shift+Z for undo/redo.
-
-### 7.3 Layers Panel
-
-**REQ-LAYERS-001** (P0): Layers panel listing all elements in z-order, grouped by section. Each layer shows element type icon, name (editable), visibility toggle (eye icon), lock toggle.
-
-**REQ-LAYERS-002** (P1): Drag to reorder layers (change z-index). Drag between sections to move elements.
-
-**REQ-LAYERS-003** (P1): Nested display for grouped elements and section children.
-
-### 7.4 Add Elements Panel
-
-**REQ-ADD-001** (P0): Sidebar panel with all available element types. Click or drag to add to canvas.
-
-Elements must include all 15 Instapage widget types plus Replica Pages additions:
-
-| # | Element | Priority |
-|---|---------|----------|
-| 1 | Headline | P0 |
-| 2 | Paragraph | P0 |
-| 3 | Button | P0 |
-| 4 | Image | P0 |
-| 5 | Video | P0 |
-| 6 | Form | P0 |
-| 7 | Box (Rectangle) | P0 |
-| 8 | Circle | P1 |
-| 9 | Vertical Line | P1 |
-| 10 | Horizontal Line / Divider | P1 |
-| 11 | Carousel / Slider | P1 |
-| 12 | Accordion (FAQ) | P1 |
-| 13 | Countdown Timer | P1 |
-| 14 | Custom HTML Widget | P1 |
-| 15 | Table | P2 |
-| 16 | Instablocks (Reusable Saved Blocks) | P1 |
-| 17 | Section | P0 |
-| 18 | Container / Group | P0 |
-| 19 | Grid | P1 |
-| 20 | Columns | P1 |
-| 21 | Spacer | P1 |
-| 22 | Icon | P2 |
-| 23 | Social links | P2 |
-| 24 | Map embed | P3 |
-| 25 | Chat widget embed | P3 |
+UX and UI requirements:
+- The admin application is a client-rendered React SPA.
+- Use a well-known free component library used by SaaS startups, avoid bespoke UI primitives, avoid SSR for the app UI.
+- Simple sign-up and user provisioning using Sign in with Google OAuth only.
 
 ---
 
-## 8. Feature Spec: Re-Prompting & Iterative Editing
+## 2) Problem statement
 
-This is the second half of the core differentiator. After the initial AI generation, users can keep talking to refine — exactly like Lovable, but for landing pages.
+Teams build landing pages across Webflow, agency HTML, and internal tools. The recurring issues:
+- Editing and iteration are slow, especially when a page starts as HTML.
+- Imported pages often already contain forms, teams want to map that form to required fields and have it work without embedding a new form.
+- Data routing and attribution vary page-by-page, creating operational risk and broken reporting.
+- Publishing to production URLs is blocked by DNS complexity, SSL delays, Cloudflare proxy settings, naked domain behavior, and CMS constraints.
+- Teams need multiple publishing paths depending on how their website is managed, including WordPress and Drupal subdirectory publishing, and a demo publishing mode for testing. :contentReference[oaicite:0]{index=0}
 
-### 8.1 Conversational Editing
-
-**REQ-REPROMPT-001** (P0): The chat panel remains available at all times, even after switching to the visual editor. It slides in from the left.
-
-**REQ-REPROMPT-002** (P0): Any natural language prompt modifies the live page. Examples of supported prompts:
-- Content changes: *"Change the headline to 'Grow Faster With AI'"*
-- Style changes: *"Make the hero background darker and the text white"*
-- Structural changes: *"Add a testimonials section after the features grid"*
-- Element changes: *"Replace the video with an image carousel"*
-- Remove: *"Delete the pricing table"*
-- Reorder: *"Move the form section above the testimonials"*
-- Bulk: *"Make all buttons use our brand orange (#FF6B35)"*
-
-**REQ-REPROMPT-003** (P0): Each re-prompt generates a diff — the preview highlights what changed (green for additions, yellow for modifications, red for removals) for 3 seconds before settling.
-
-**REQ-REPROMPT-004** (P0): Undo per prompt — each AI change is a single undo step. Cmd+Z reverts the entire last prompt's changes, not individual property changes.
-
-**REQ-REPROMPT-005** (P1): New inspirations can be added mid-conversation. *"Actually, I just found this page — [pastes URL] — use the pricing table design from this one."*
-
-**REQ-REPROMPT-006** (P1): Context awareness — the AI knows what elements exist on the current page, their positions, styles, and content. Re-prompts reference the actual page state, including any manual edits made in the visual editor.
-
-**REQ-REPROMPT-007** (P2): Branching — *"Show me two versions of this hero section"* generates two alternatives displayed as tabs. The user picks one or says "I like the headline from A but the image from B."
-
-### 8.2 Selection-Aware Prompting
-
-**REQ-SELPROMPT-001** (P1): If an element is selected in the visual editor, prompts automatically scope to that element. User selects the hero section and types "make this more dramatic" — the AI only modifies the hero.
-
-**REQ-SELPROMPT-002** (P1): Multi-select + prompt applies changes to all selected elements. Select three buttons, type "make these all green with rounded corners."
-
-### 8.3 AI-Assisted Content
-
-**REQ-AICONTENT-001** (P1): Right-click any text element → "Rewrite with AI" opens an inline prompt: "Make it shorter" / "More professional" / "Add urgency" / custom.
-
-**REQ-AICONTENT-002** (P1): Right-click any section → "Generate alternative" creates a variant of that section.
-
-**REQ-AICONTENT-003** (P2): Auto-suggestions — after generating a page, the AI proactively suggests improvements: "Your CTA button is below the fold — want me to add one in the hero?" or "Adding social proof near the form typically increases conversions."
+Replica Pages solves this by combining import and editing, existing-form mapping plus native forms, a normalized submission pipeline, and a publishing system that supports the common real-world flows and edge cases. :contentReference[oaicite:1]{index=1}
 
 ---
 
-## 9. Feature Spec: Element Catalog
-
-Full property specification for each element type, matching Instapage's controls.
-
-### 9.1 Headline
-
-**REQ-HEAD-001** (P0): Inline text editing — double-click to edit. Rich text toolbar appears with:
-- Font family (dropdown, 5000+ fonts via Google Fonts, plus custom upload)
-- Font size (numeric input + dropdown presets)
-- Font weight (Light, Regular, Medium, Semi-Bold, Bold, Extra-Bold, Black)
-- Text color (color picker with hex/RGB/HSL input + saved colors)
-- Text alignment (Left, Center, Right, Justify)
-- Letter spacing (numeric input, px/em)
-- Line height (numeric input, px/em/%)
-- Text transform (None, Uppercase, Lowercase, Capitalize)
-- Text decoration (None, Underline, Strikethrough)
-- Text shadow (X offset, Y offset, blur, color)
-
-**REQ-HEAD-002** (P0): Heading level selector (H1–H6) for semantic HTML output.
-
-**REQ-HEAD-003** (P1): Hyperlink support — select text and add link (URL, page anchor, phone, email).
-
-### 9.2 Paragraph
-
-**REQ-PARA-001** (P0): All Headline text properties (REQ-HEAD-001) plus:
-- Multi-line text support
-- Paragraph spacing (before/after)
-- First line indent
-
-**REQ-PARA-002** (P1): Inline formatting — bold, italic, underline, strikethrough on selected text ranges within the paragraph.
-
-**REQ-PARA-003** (P1): Bullet and numbered list mode.
-
-### 9.3 Button
-
-**REQ-BTN-001** (P0): Button text (editable inline) with full text formatting.
-
-**REQ-BTN-002** (P0): Link/action configuration:
-- URL (with target: same tab / new tab)
-- Scroll to section (anchor link)
-- Phone call
-- Email
-- Form submission trigger
-- Custom JavaScript action
-
-**REQ-BTN-003** (P0): Visual properties:
-- Background color
-- Text color
-- Border (width, style, color)
-- Border radius (per-corner control)
-- Padding (top, right, bottom, left independent)
-- Box shadow (X, Y, blur, spread, color)
-- Width (auto, fixed px, full-width)
-- Height (auto, fixed px)
-
-**REQ-BTN-004** (P1): Hover state — all visual properties configurable separately for hover. Transition duration control.
-
-**REQ-BTN-005** (P1): Icon support — add icon left or right of text (icon library + custom SVG upload). Icon size, color, spacing from text.
-
-### 9.4 Image
-
-**REQ-IMG-001** (P0): Image upload (drag-and-drop or file picker). Accepts PNG, JPG, WebP, SVG, GIF.
-
-**REQ-IMG-002** (P0): Image URL input (paste external image URL).
-
-**REQ-IMG-003** (P0): Alt text field (required for accessibility, shown as warning if empty).
-
-**REQ-IMG-004** (P0): Sizing: Width, Height, with maintain aspect ratio toggle. Fit mode: cover, contain, fill.
-
-**REQ-IMG-005** (P1): Border radius (per-corner). Box shadow. Border (width, style, color). Opacity.
-
-**REQ-IMG-006** (P1): Link wrapper — make image clickable with URL/anchor/lightbox.
-
-**REQ-IMG-007** (P2): Built-in image search (Unsplash/Pexels integration) — search for stock photos without leaving the editor. Instapage offers 33 million images.
-
-**REQ-IMG-008** (P2): Image cropping and basic editing (brightness, contrast, saturation) within the editor.
-
-### 9.5 Video
-
-**REQ-VID-001** (P0): Embed support for YouTube, Vimeo, Wistia, and Loom via URL input.
-
-**REQ-VID-002** (P0): Player controls: Autoplay toggle, Mute toggle, Loop toggle, Controls toggle (show/hide player controls).
-
-**REQ-VID-003** (P1): Custom thumbnail image (uploaded or auto-fetched from video provider).
-
-**REQ-VID-004** (P1): Aspect ratio presets (16:9, 4:3, 1:1, custom).
-
-**REQ-VID-005** (P2): Self-hosted video upload (MP4) with streaming playback.
-
-### 9.6 Form
-
-**REQ-FORM-001** (P0): Form builder with field types:
-- Text input (single line)
-- Email input (with validation)
-- Phone input (with format mask)
-- Textarea (multi-line)
-- Dropdown / Select
-- Radio buttons
-- Checkboxes
-- Hidden field (for UTM parameters, source tracking)
-- File upload
-- Date picker
-
-**REQ-FORM-002** (P0): Per-field properties:
-- Label text
-- Placeholder text
-- Required toggle
-- Validation rules (min/max length, regex pattern, custom message)
-- Default value
-- Field width (full, half, third)
-
-**REQ-FORM-003** (P0): Submit button — fully styled (same controls as Button element, REQ-BTN-001–005). Custom submit text.
-
-**REQ-FORM-004** (P0): Thank-you behavior:
-- Show inline message (rich text)
-- Redirect to URL
-- Show/hide specific elements post-submission
-
-**REQ-FORM-005** (P1): Form layout controls:
-- Field spacing (gap between fields)
-- Label position (above field / inline left / floating label)
-- Column layout (1-column, 2-column, mixed)
-
-**REQ-FORM-006** (P1): Multi-step forms — split fields across steps with progress indicator.
-
-**REQ-FORM-007** (P1): Spam protection — honeypot field, reCAPTCHA v3 integration, rate limiting.
-
-**REQ-FORM-008** (P1): Integration — form submissions route to:
-- Built-in submission storage (viewable in dashboard)
-- Email notification
-- Webhook (any URL)
-- CRM integrations (Salesforce, HubSpot, Marketo, Pardot)
-- Email marketing (Mailchimp, ActiveCampaign, ConvertKit)
-- Zapier / Make webhook
-
-**REQ-FORM-009** (P2): Conditional logic — show/hide fields based on other field values.
-
-**REQ-FORM-010** (P2): Pre-fill fields from URL parameters (e.g., ?email=user@example.com auto-fills the email field).
-
-### 9.7 Carousel / Slider
-
-**REQ-CAR-001** (P1): Slide management — add, remove, reorder slides. Each slide contains a free-form canvas where any elements can be placed.
-
-**REQ-CAR-002** (P1): Carousel settings (matching Instapage):
-- Auto play toggle + interval (seconds)
-- Slide transition time (ms, default 300)
-- Loop toggle (restart after last slide)
-- Arrows navigation: toggle + position (Inside/Outside) + arrow color
-- Dots navigation: toggle + position (Inside/Outside) + selected dot color + unselected dot color
-
-**REQ-CAR-003** (P1): Transition effect: slide, fade, or none.
-
-**REQ-CAR-004** (P2): Responsive slide count — show 1 slide on mobile, 2 on tablet, 3 on desktop.
-
-### 9.8 Box (Rectangle)
-
-**REQ-BOX-001** (P0): A container element with:
-- Background color (solid, gradient)
-- Background image (with position, size, repeat controls)
-- Border (width, style, color — per-side independent)
-- Border radius (per-corner)
-- Box shadow (multiple shadows)
-- Padding (per-side)
-- Width, Height (px, %, auto)
-- Opacity
-
-**REQ-BOX-002** (P1): Acts as a container — child elements can be placed inside.
-
-### 9.9 Circle
-
-**REQ-CIR-001** (P1): A circle element with size (diameter), fill color, border, shadow, opacity. Implemented as a Box with 50% border-radius and locked aspect ratio.
-
-### 9.10 Vertical Line
-
-**REQ-VL-001** (P1): A vertical line with: height, thickness (px), color, style (solid, dashed, dotted), opacity.
-
-### 9.11 Horizontal Line / Divider
-
-**REQ-HL-001** (P1): A horizontal line with: width, thickness (px), color, style (solid, dashed, dotted), opacity.
-
-### 9.12 Accordion
-
-**REQ-ACC-001** (P1): FAQ-style collapsible sections with:
-- Accordion items list (add, remove, reorder)
-- Per-item: question text (styled) + answer content (rich text or free-form canvas)
-- Expand/collapse behavior (one-at-a-time or independent)
-- Default state (all collapsed, first open, all open)
-- Toggle icon (chevron, plus/minus, caret — position left/right)
-- Transition animation duration
-
-**REQ-ACC-002** (P1): Visual controls: header background color, content background color, border between items, border radius, padding.
-
-### 9.13 Countdown Timer
-
-**REQ-TMR-001** (P1): Timer display showing Days, Hours, Minutes, Seconds (individually toggleable).
-
-**REQ-TMR-002** (P1): Timer modes:
-- Fixed date/time target (date picker)
-- Evergreen (each visitor sees same countdown from their first visit, using cookie)
-
-**REQ-TMR-003** (P1): Visual controls: digit font, digit color, digit size, label text (customizable: "Days" → "D"), label font/color/size, separator style, background color/image, border, padding.
-
-**REQ-TMR-004** (P2): On-expiry behavior: hide timer, show message, redirect to URL, trigger element visibility.
-
-### 9.14 Custom HTML Widget
-
-**REQ-HTML-001** (P1): Code editor (syntax-highlighted) for HTML, CSS, and JavaScript. Three tabs matching Instapage: HTML, CSS, JS.
-
-**REQ-HTML-002** (P1): Live preview of the custom HTML within the canvas (sandboxed iframe).
-
-**REQ-HTML-003** (P1): XSS protection — HTML is rendered in a sandboxed iframe with restricted permissions. No access to parent page DOM.
-
-### 9.15 Table
-
-**REQ-TBL-001** (P2): Table element with:
-- Row/column add/remove
-- Cell content (rich text)
-- Cell merge/split
-- Header row toggle (styled differently)
-- Stripe rows toggle (alternating row colors)
-- Border controls (all borders, outer only, none)
-- Cell padding
-- Column width (drag to resize or explicit values)
-
-### 9.16 Reusable Saved Blocks (Instablocks Equivalent)
-
-**REQ-IB-001** (P1): Save any selection of elements as a reusable block. Stored at the account level.
-
-**REQ-IB-002** (P1): Reusable block library — browse, search, preview, and insert saved blocks.
-
-**REQ-IB-003** (P1): Global blocks — changes to the master block propagate to all instances across all pages.
-
-**REQ-IB-004** (P2): Block categories/tags for organization.
+## 3) Goals, non-goals, and principles
+
+### 3.1 Goals
+- Import HTML, replicate, and allow drag and drop editing.
+- Responsive-by-design output, intuitive resizing across displays and browsers.
+- Existing form mapping and hooking is first-class:
+  - Detect forms in imported HTML.
+  - Map fields to required schema.
+  - Make the existing form submit through the canonical pipeline without embedding a new form.
+- Native form builder also supported:
+  - Add a new form, reuse forms, embed in builder pages.
+- Standardized submission pipeline destinations:
+  - Salesforce native integration, or Zapier integration.
+- Attribution:
+  - Capture UTMs, persist across session, always include utm_page derived from page slug or name.
+- Library:
+  - Pages stored in folders, clone pages from library, clones include page-level scripts and form wiring.
+- Publishing support must include the major flow families:
+  - Custom domain via CNAME
+  - Demo domain for testing
+  - WordPress plugin style publishing under a subdirectory
+  - Drupal module style publishing under a subdirectory
+  - Subdirectories under a connected subdomain
+  - Naked domain and www handling via redirect strategy
+  - SSL and HTTPS provisioning behavior
+  - Cloudflare CNAME issues and guidance
+  - Custom 404, URL redirects, scheduling, security headers and embedding controls :contentReference[oaicite:2]{index=2}
+- Auth and provisioning:
+  - Google OAuth only.
+  - Admin-controlled users and roles.
+
+### 3.2 Non-goals for V1
+- Full website builder, CMS, ecommerce.
+- A/B testing and personalization suite.
+- Perfect HTML-to-block conversion for every pattern, must degrade gracefully.
+- Server-side rendered admin UI.
+- Building a custom component library from scratch.
+
+### 3.3 Principles
+- Simple default path, advanced options exist but are not required.
+- Keep the imported form if it exists, map it once, it works.
+- Publishing should feel like choosing a destination and pressing publish.
+- Domain and DNS friction must be handled with guided setup, clear status, and the ability to publish to a demo domain when production DNS is not ready. :contentReference[oaicite:3]{index=3}
 
 ---
 
-## 10. Feature Spec: Typography, Color & Style Systems
+## 4) UX and UI implementation requirements
 
-### 10.1 Typography System
+### 4.1 Admin application UI
+- Client-rendered React SPA, no SSR requirement for the app UI.
+- Standard SPA routing.
+- Consistent patterns across pages, forms, publishing, and settings.
 
-**REQ-TYPO-001** (P0): Page-level default fonts — set default font families for Headline, Paragraph, and Button. All new elements inherit these.
+### 4.2 Component library requirement
+Use one primary, well-known, free component library commonly used by SaaS startups, and use it consistently. Examples:
+- shadcn/ui
+- Chakra UI
+- Mantine
+- Material UI (free tier)
 
-**REQ-TYPO-002** (P0): Google Fonts integration — full library (5000+ fonts) with search and preview.
+### 4.3 UX quality requirements
+- IA and nav:
+  - Pages
+  - Forms
+  - Submissions
+  - Publishing
+  - Domains
+  - Integrations
+  - Scripts
+  - Users
+  - Settings
+- Progressive disclosure:
+  - Most marketers should complete Import, Map Form, Publish without leaving the page workflow.
+- Strong status surfaces:
+  - DNS status, SSL status, publish status, scheduling status.
 
-**REQ-TYPO-003** (P1): Custom font upload — .woff, .woff2, .ttf, .otf files. Font-face registration for use in all elements.
-
-**REQ-TYPO-004** (P1): Font scale system — define a type scale (e.g., 1.250 Major Third) that auto-generates sizes for H1–H6, body, small text.
-
-**REQ-TYPO-005** (P1): AI font suggestions — based on the inspirations provided, suggest font pairings that match the desired aesthetic.
-
-### 10.2 Color System
-
-**REQ-CLR-001** (P0): Color picker with:
-- Visual color wheel / gradient area
-- Hex input
-- RGB input
-- HSL input
-- Opacity / alpha slider
-- Eyedropper tool (pick color from anywhere on screen)
-
-**REQ-CLR-002** (P0): Saved colors palette — save colors at the page level. Pre-populated from inspiration analysis.
-
-**REQ-CLR-003** (P1): Brand color presets — define primary, secondary, accent, background, text colors. Elements reference these tokens so a brand change updates everything.
-
-**REQ-CLR-004** (P1): Gradient builder — linear and radial gradients with multi-stop support, angle control, and presets.
-
-**REQ-CLR-005** (P2): AI palette generation — based on inspirations, generate a cohesive color palette. "Generate a palette that's more muted" / "Make it warmer."
-
-### 10.3 Shared Element Properties
-
-Every element (in addition to its type-specific properties) has these shared controls:
-
-**REQ-SHARED-001** (P0): Position: X, Y (in freeform mode). Anchor point selection.
-
-**REQ-SHARED-002** (P0): Size: Width, Height. Lock aspect ratio toggle. Min/max constraints.
-
-**REQ-SHARED-003** (P0): Margin: Top, Right, Bottom, Left (independent or linked).
-
-**REQ-SHARED-004** (P0): Padding: Top, Right, Bottom, Left (independent or linked).
-
-**REQ-SHARED-005** (P0): Background: Color, Image (with position/size/repeat), Gradient, or None.
-
-**REQ-SHARED-006** (P1): Border: Width, Style (solid/dashed/dotted/none), Color — per side independent. Border radius (per corner).
-
-**REQ-SHARED-007** (P1): Box shadow: X offset, Y offset, Blur radius, Spread radius, Color, Inset toggle. Multiple shadows.
-
-**REQ-SHARED-008** (P1): Opacity (0–100%).
-
-**REQ-SHARED-009** (P1): Z-index (numeric input or layer panel reorder).
-
-**REQ-SHARED-010** (P1): Visibility toggle: visible on Desktop, Tablet, Mobile independently.
-
-**REQ-SHARED-011** (P1): Conditional visibility (show when URL parameter matches condition).
-
-**REQ-SHARED-012** (P1): CSS class name (for custom CSS targeting).
-
-**REQ-SHARED-013** (P2): Animation on scroll (fade in, slide up, zoom in, etc.) with trigger point, duration, delay.
-
-**REQ-SHARED-014** (P1): Copy style / Paste style between elements.
+Acceptance criteria:
+- A marketer can import a page with an existing form, map fields, publish to a demo domain, and see submissions routed correctly in under 10 minutes.
+- An admin can create a workspace and invite a user in under 2 minutes.
 
 ---
 
-## 11. Feature Spec: Page-Level Settings
+## 5) Personas and user stories
 
-**REQ-PAGE-001** (P0): Page title and meta description (for SEO).
+### 5.1 Personas
+- Demand Gen Marketer
+- RevOps
+- Admin
 
-**REQ-PAGE-002** (P0): Favicon upload.
-
-**REQ-PAGE-003** (P0): Page background: color, image (with position/size/repeat), or gradient.
-
-**REQ-PAGE-004** (P1): Page-wide custom CSS editor.
-
-**REQ-PAGE-005** (P1): Custom code injection — HEAD, BODY (after open), FOOTER (before close). For analytics scripts, conversion pixels, custom JavaScript. Three-tab code editor matching Instapage.
-
-**REQ-PAGE-006** (P1): Sticky header / sticky footer toggles.
-
-**REQ-PAGE-007** (P1): Open Graph metadata — OG title, description, image for social sharing previews.
-
-**REQ-PAGE-008** (P1): Default fonts configuration — Headline font (family + weight), Paragraph font, Button font.
-
-**REQ-PAGE-009** (P2): Page popup — configure a modal/popup with trigger conditions (time delay, exit intent, scroll depth, click).
-
-**REQ-PAGE-010** (P2): Version history — auto-saved versions with ability to preview and restore any prior version.
-
-**REQ-PAGE-011** (P1): Page width configuration — default content width (e.g., 960px, 1080px, 1200px, custom).
+### 5.2 Primary user stories
+- Import HTML, keep the existing form, map it, publish, receive leads.
+- Add a native form when needed.
+- Clone a page from the library, including scripts and form behavior.
+- Publish via:
+  - Custom domain subdomain (CNAME)
+  - Demo domain (testing)
+  - WordPress path
+  - Drupal path
+  - Webflow subdomain
+  - Webflow API CMS collection, restricted overwrite
+- Schedule publish and unpublish.
+- Configure redirects and custom 404.
+- Control embedding and security headers.
 
 ---
 
-## 12. Feature Spec: Responsive & Mobile Editing
+## 6) Product scope overview
 
-**REQ-RESP-001** (P0): Responsive preview — toggle between Desktop, Tablet (768px), and Mobile (375px) views.
+### 6.1 Page creation
+- Builder mode
+- Import mode with editable conversion where possible and Custom HTML blocks as fallback
 
-**REQ-RESP-002** (P0): Per-breakpoint overrides — any property can be set differently per breakpoint. Mobile styles don't affect desktop and vice versa.
+### 6.2 Forms, both required
+1) Existing form mapping and hooking (primary):
+- Map imported forms to schema and intercept submit.
 
-**REQ-RESP-003** (P1): Mobile-specific hide/show — toggle element visibility per breakpoint.
+2) Native forms:
+- Create and insert a platform form block, save reusable forms.
 
-**REQ-RESP-004** (P1): Mobile-specific reordering — change element order for mobile without affecting desktop layout.
+### 6.3 Publishing destinations, all required to support
+- Demo domain publishing for testing :contentReference[oaicite:4]{index=4}
+- Custom domain publishing via CNAME to a subdomain :contentReference[oaicite:5]{index=5}
+- Subdirectories under a connected subdomain :contentReference[oaicite:6]{index=6}
+- WordPress publishing under site subdirectory, via plugin style integration :contentReference[oaicite:7]{index=7}
+- Drupal publishing under site subdirectory, via module style integration :contentReference[oaicite:8]{index=8}
+- Webflow-friendly subdomain publishing, plus optional embed
+- Optional Webflow API publishing to CMS, restricted to one collection, overwrite only tool-managed items
+- Optional reverse proxy path publishing (advanced)
 
-**REQ-RESP-005** (P1): Mobile text size overrides — separate font sizes for mobile.
-
-**REQ-RESP-006** (P2): AI mobile optimization — "Optimize this page for mobile" prompt auto-adjusts: stacks columns, reduces font sizes, adjusts padding, reorders for mobile UX best practices.
-
----
-
-## 13. Feature Spec: Platform Features
-
-### 13.1 Publishing
-
-**REQ-PUB-001** (P0): One-click publish to Replica Pages hosted domain.
-
-**REQ-PUB-002** (P0): Custom domain support — CNAME/A record configuration, automatic SSL.
-
-**REQ-PUB-003** (P1): Publish to specific path (e.g., yourdomain.com/landing/campaign-name).
-
-**REQ-PUB-004** (P1): Unpublish / take offline.
-
-**REQ-PUB-005** (P2): Scheduled publishing — set a go-live date/time.
-
-### 13.2 A/B Testing
-
-**REQ-AB-001** (P1): Create page variants (duplicate with modifications).
-
-**REQ-AB-002** (P1): Traffic split configuration (e.g., 50/50, 70/30, custom).
-
-**REQ-AB-003** (P1): Conversion goal definition (form submission, button click, page visit).
-
-**REQ-AB-004** (P2): Statistical significance reporting — show when a variant has reached significance.
-
-**REQ-AB-005** (P2): Auto-winner — optionally auto-promote the winning variant after significance is reached.
-
-### 13.3 Analytics
-
-**REQ-ANALYTICS-001** (P1): Built-in analytics dashboard: page views, unique visitors, conversion rate, form submissions over time.
-
-**REQ-ANALYTICS-002** (P1): UTM parameter capture and reporting.
-
-**REQ-ANALYTICS-003** (P2): Heatmap integration (first-party or third-party via script injection).
-
-**REQ-ANALYTICS-004** (P1): Google Analytics / GTM integration via custom code injection.
-
-### 13.4 Team & Collaboration
-
-**REQ-TEAM-001** (P1): Role-based access — Admin (full access), Editor (edit/publish), Viewer (read-only).
-
-**REQ-TEAM-002** (P2): Real-time collaboration — multiple users editing the same page with presence indicators.
-
-**REQ-TEAM-003** (P2): Comments — click on any element to leave a comment thread (for review workflows).
-
-### 13.5 Templates & Collections
-
-**REQ-TMPL-001** (P1): Save any page as a template. Template library with categories.
-
-**REQ-TMPL-002** (P2): Collections — generate multiple pages from a shared template + data table (CSV/JSON). Instapage's page CMS feature.
-
-**REQ-TMPL-003** (P2): Starter templates — curated set of conversion-optimized templates by industry/use case.
+### 6.4 Publishing operations, all required to support
+- Scheduling publish, unpublish, scheduled updates :contentReference[oaicite:9]{index=9}
+- SSL and HTTPS management, including CAA edge case handling :contentReference[oaicite:10]{index=10}
+- Cloudflare CNAME handling, DNS-only requirement for some setups :contentReference[oaicite:11]{index=11}
+- Naked domain and www handling via redirect strategy :contentReference[oaicite:12]{index=12}
+- URL redirects capability :contentReference[oaicite:13]{index=13}
+- Custom 404 page support per publish target :contentReference[oaicite:14]{index=14}
+- Security headers and embedding controls, including X-Frame-Options behavior :contentReference[oaicite:15]{index=15}
 
 ---
 
-## 14. Feature Spec: Claude API Integration
+## 7) Functional requirements
 
-### 14.1 API Key Management
-
-**REQ-API-001** (P0): Settings page with a field to enter an Anthropic API key. Stored encrypted at rest. Never exposed in client-side code.
-
-**REQ-API-002** (P0): API key validation on entry — test call to verify the key works and has sufficient permissions.
-
-**REQ-API-003** (P0): API key is used for all AI features: inspiration analysis, page generation, re-prompting, content rewriting, mobile optimization.
-
-**REQ-API-004** (P1): Usage tracking — show the user how many API tokens they've consumed per page and in total. Approximate cost display.
-
-**REQ-API-005** (P1): Model selection — allow users to choose which Claude model to use:
-- Claude Sonnet 4.6 (default — fast, capable)
-- Claude Opus 4.6 (premium — highest quality for complex synthesis)
-- Claude Haiku 4.5 (economy — for simple re-prompts and content edits)
-
-### 14.2 Prompt Engineering (Internal)
-
-**REQ-PROMPT-001** (P0): System prompt framework that instructs Claude to:
-- Output valid PageDocument JSON (not raw HTML)
-- Follow landing page conversion best practices
-- Respect the user's brand guidelines when provided
-- Generate responsive-ready layouts
-- Maintain visual consistency across synthesized inspirations
-- Provide attribution metadata for which inspiration influenced each section
-
-**REQ-PROMPT-002** (P0): Inspiration context packaging — efficiently pack inspiration data into the Claude context:
-- Screenshots sent as images (Claude Vision)
-- Extracted HTML sent as text (truncated to relevant sections)
-- User annotations sent as structured data
-- Current page state sent as the PageDocument JSON
-
-**REQ-PROMPT-003** (P1): Context window management — for large pages with many inspirations, implement intelligent context budgeting:
-- Prioritize the most recently discussed sections
-- Summarize older conversation history
-- Only send relevant portions of the page document for scoped edits
-
-**REQ-PROMPT-004** (P1): Streaming — use Claude's streaming API so the user sees generation progress in real-time rather than waiting for a complete response.
-
-**REQ-PROMPT-005** (P2): Extended thinking — for complex multi-inspiration synthesis, use Claude's extended thinking to let the model reason about how to best combine disparate design approaches before generating the output.
-
-### 14.3 Fallback & Error Handling
-
-**REQ-ERR-001** (P0): If the API key is missing or invalid, AI features are disabled with a clear prompt to add a key in settings. The visual editor remains fully functional without AI.
-
-**REQ-ERR-002** (P0): If a generation fails (API error, rate limit, context too large), display a clear error message with retry option. Offer to simplify the request.
-
-**REQ-ERR-003** (P1): Rate limit handling — if the user's API key hits rate limits, queue requests and show estimated wait time.
-
-**REQ-ERR-004** (P1): Graceful degradation — if Claude returns invalid JSON, attempt to parse/fix it. If unfixable, show the raw output and let the user re-prompt.
+## 7.1 Drag and drop editor
+- Blocks:
+  - Layout: Section, Container, Grid, Columns, Stack
+  - Content: Text, Image, Button, Divider, Spacer
+  - Pattern: Hero, Features, Testimonials, FAQ, Logos
+  - Forms: Form block
+  - Embed: Custom HTML block
+- Editing:
+  - Canvas drag and drop
+  - Layers tree, reorder, lock, hide
+  - Properties panel for style and layout
+  - Undo, redo, autosave
+  - Preview mode matches publish output
+- Versioning:
+  - Draft and last published snapshot
+  - Roll back to last published
 
 ---
 
-## 15. Non-Functional Requirements
-
-### 15.1 Performance
-
-**REQ-PERF-001** (P0): Page editor loads in under 3 seconds on a modern connection.
-
-**REQ-PERF-002** (P0): Canvas interactions (drag, resize, select) maintain 60fps. No perceptible lag.
-
-**REQ-PERF-003** (P0): Published pages score 90+ on Google PageSpeed Insights (mobile and desktop).
-
-**REQ-PERF-004** (P1): AI generation (initial page) completes in under 30 seconds for a typical page.
-
-**REQ-PERF-005** (P1): Re-prompt responses (single section edits) complete in under 10 seconds.
-
-### 15.2 Security
-
-**REQ-SEC-001** (P0): API keys encrypted at rest (AES-256) and never sent to the client.
-
-**REQ-SEC-002** (P0): Custom HTML widgets sandboxed in iframes with restricted CSP.
-
-**REQ-SEC-003** (P0): Form submissions protected against XSS and SQL injection.
-
-**REQ-SEC-004** (P1): SOC 2 Type II compliance roadmap.
-
-**REQ-SEC-005** (P1): GDPR compliance — data processing agreements, right to deletion, cookie consent support.
-
-### 15.3 Reliability
-
-**REQ-REL-001** (P0): Auto-save every 30 seconds and on every meaningful change.
-
-**REQ-REL-002** (P0): Offline resilience — if connection drops during editing, changes queue locally and sync when restored.
-
-**REQ-REL-003** (P1): 99.9% uptime SLA for published pages.
-
-### 15.4 Scalability
-
-**REQ-SCALE-001** (P1): Support 10,000+ concurrent editor sessions.
-
-**REQ-SCALE-002** (P1): Published pages served via CDN (CloudFront/Cloudflare) with sub-100ms TTFB globally.
+## 7.2 Responsive-by-design
+- Defaults:
+  - Fluid containers with max-width
+  - Flex and grid layouts
+  - Auto and percent sizing
+  - Responsive images preserve aspect ratio
+- Breakpoints:
+  - Desktop, Tablet, Mobile
+  - Smaller breakpoints do not override desktop unless explicitly set
+- QA tools:
+  - Device presets
+  - Width scrubber
+  - Basic warnings for overflow and risky fixed widths
 
 ---
 
-## 16. Implementation Phases
-
-### Phase 1: Core Chat + Generation (Weeks 1–6)
-
-Build the minimum viable product centered on the core differentiating workflow.
-
-**Deliverables:**
-- Chat interface with URL fetching and screenshot upload
-- Inspiration cards with annotations
-- Claude API integration (BYO key) with page generation
-- Basic page document schema (sections, headings, paragraphs, images, buttons)
-- Live preview panel (render generated page in iframe)
-- Single re-prompt cycle (edit the page via chat)
-- Basic publish (to Replica Pages subdomain)
-
-**Exit Criteria:** A user can paste 3 URLs, describe what they like about each, write a goal, get a generated page, re-prompt it twice, and publish it.
-
-### Phase 2: Visual Editor Foundation (Weeks 7–12)
-
-Add the drag-and-drop visual editor alongside the chat, achieving feature parity for the most-used elements.
-
-**Deliverables:**
-- Freeform canvas with X/Y/W/H positioning
-- Element selection, drag, resize with smart guides
-- Property panels for: Headline, Paragraph, Button, Image, Video, Form, Box, Section
-- Layers panel
-- Responsive preview (desktop/mobile toggle)
-- Undo/redo (works across both AI and manual edits)
-- Page settings (background, SEO metadata, custom code injection)
-- Color picker + saved colors
-- Google Fonts integration
-
-**Exit Criteria:** A user can generate a page via chat, then switch to the visual editor and fine-tune every element's position, style, and content.
-
-### Phase 3: Full Element Catalog + Platform (Weeks 13–18)
-
-Complete the element catalog to full Instapage parity and add platform features.
-
-**Deliverables:**
-- Remaining elements: Carousel, Accordion, Timer, Custom HTML, Table, Lines, Circle, Reusable Blocks
-- Multi-step forms + integrations (webhook, CRM connectors)
-- A/B testing engine
-- Analytics dashboard
-- Custom domain publishing with SSL
-- Version history
-- Team roles (Admin, Editor, Viewer)
-- Template save/load
-
-**Exit Criteria:** Full Instapage element parity. User can build any page they could build in Instapage, plus generate it via AI.
-
-### Phase 4: Advanced AI + Polish (Weeks 19–24)
-
-Advanced AI features, collaboration, and conversion optimization.
-
-**Deliverables:**
-- Click-to-annotate on inspiration images
-- Branching ("show me two versions")
-- AI mobile optimization ("optimize this for mobile")
-- AI content suggestions ("your CTA is below the fold")
-- AI font and color palette suggestions from inspirations
-- Real-time collaboration (multiplayer editing)
-- Comments on elements
-- Collections (page CMS from template + data)
-- Scheduled publishing
-- Heatmap integration
-
-**Exit Criteria:** Product is differentiated from both Instapage (AI generation) and Lovable (landing page infrastructure), with a polished, production-ready experience.
+## 7.3 HTML import and replication
+- Inputs:
+  - HTML file plus assets folder, or zip
+- Import outcomes:
+  - Convert to blocks where possible
+  - Fallback to Custom HTML blocks for unmappable regions
+- Form detection:
+  - Detect all form elements and list them as candidates for mapping and hooking
 
 ---
 
-## 17. Success Metrics
+## 7.4 Forms
 
-### Core Metrics
+### 7.4.1 Existing forms on imported pages, map and hook (primary)
+Requirements:
+- Detect forms in imported content, including inside Custom HTML blocks.
+- Select form:
+  - Visual click-to-select in preview
+  - List view with identifiers
+- Map fields:
+  - Auto-suggest based on name, id, label, placeholder, type
+  - Support custom fields
+- Submit interception:
+  - Prevent default submit by default
+  - Extract values, including hidden fields
+  - Normalize into canonical payload
+  - Send to backend submit endpoint
+  - Success behavior: inline message, redirect, modal
 
-| Metric | Target | Measurement |
-|---|---|---|
-| Time to first published page | < 15 minutes (from first inspiration to published) | Median across all users |
-| Pages generated per user per month | > 4 | Average active users |
-| Re-prompt cycles per page | 3–8 (indicates iterative value, not frustration) | Median |
-| Editor adoption after generation | > 60% of users open visual editor after AI generation | Conversion rate |
-| Inspiration inputs per page | > 2 (validates multi-source workflow) | Median |
-| Published page PageSpeed score | > 90 mobile | Automated monitoring |
+Acceptance criteria:
+- An imported page with an existing form can be published and routed without embedding a new form.
 
-### Business Metrics
-
-| Metric | Target | Measurement |
-|---|---|---|
-| Activation rate | > 40% of signups create and publish a page | Cohort analysis |
-| Weekly retention | > 50% of active users return each week | DAU/WAU |
-| Conversion rate on published pages | Track and benchmark against industry averages | Per-form submission rate |
-| NPS | > 50 | Quarterly survey |
-
----
-
-## Appendix: Instapage Feature Inventory
-
-This inventory was compiled from live, hands-on testing of every element and every property panel in the Instapage builder (app.instapage.com/builder2).
-
-### Instapage Canvas Model
-Pixel-perfect freeform positioning. Every element has X, Y, Width, Height controls. Section-based vertical structure. Elements positioned freely within sections.
-
-### Instapage Sidebar Widgets (15 total)
-Headline, Paragraph, Image, Video, Button, Form, Carousel, Box, Circle, Vertical Line, Horizontal Line, Accordion, Timer, HTML, Instablocks
-
-### Instapage Property Panels by Element
-
-**Headline:** Font family, font size (px), font weight, text color (swatch), alignment (L/C/R/J), letter spacing, line height, text decoration (underline/strikethrough), text shadow, hyperlink, HTML tag (H1–H6), opacity, action on click (go to URL / anchor / popup / lightbox), position & size (X, Y, W, H), visible on device (desktop/mobile toggles)
-
-**Paragraph:** Same as Headline, plus multi-line editing, inline bold/italic/underline
-
-**Button:** Button text, font controls, text color, background color, border (width/color/style), border radius, padding, box shadow, hover state (separate styling for background, text, border), link/action (URL, anchor, phone, email), icon (left/right + size), width mode (auto/full), position & size, visible on device
-
-**Image:** Upload/URL, alt text, sizing (W/H with aspect lock), border radius, shadow, opacity, link, position & size, visible on device
-
-**Video:** Provider (YouTube/Vimeo/Wistia), URL input, autoplay, mute, loop, controls toggle, custom thumbnail, aspect ratio, position & size, visible on device
-
-**Form:** Field list (add/remove/reorder, types: text/email/phone/textarea/dropdown/radio/checkbox/hidden/file/date), per-field label/placeholder/required/validation, submit button (full styling), thank-you action (message/redirect), field gap, label position, layout columns, multi-step support, integrations (webhook/email/CRM), spam protection, position & size, visible on device
-
-**Carousel:** Slide list (add/remove/reorder), auto play toggle, transition time (ms), loop toggle, arrows nav (toggle + position Inside/Outside + color), dots nav (toggle + position + selected/unselected color), background color, position & size, visible on device
-
-**Box:** Background color/image/gradient, border (per-side), border radius (per-corner), box shadow, padding, opacity, position & size, visible on device
-
-**Circle:** Same as Box with locked aspect ratio and 50% border radius
-
-**Vertical Line:** Height, thickness, color, style (solid/dashed/dotted), opacity, position & size
-
-**Horizontal Line:** Width, thickness, color, style (solid/dashed/dotted), opacity, position & size
-
-**Accordion:** Items list (add/remove/reorder), per-item question + answer, expand behavior (one-at-a-time/independent), default state, toggle icon (type + position), animation duration, header bg, content bg, borders, padding, position & size, visible on device
-
-**Timer:** Target date/time, mode (fixed/evergreen), display units (days/hours/minutes/seconds toggles), digit styling (font/color/size), label styling (text/font/color/size), separator, background, expiry action, position & size, visible on device
-
-**Custom HTML:** Code editor with HTML/CSS/JS tabs, live preview, sandboxed rendering, position & size
-
-### Instapage Page Settings
-- Page Background: background image, background color, column color, hide center column
-- Default Fonts: Headline font (family + weight), Paragraph font, Button font, "Set up default fonts", "Add fonts"
-- Sticky Bar: Sticky Header toggle, Sticky Footer toggle
-- HTML/CSS: Modal with 3 tabs (HEAD, BODY, FOOTER), code editor
-- JavaScript: Code editor
-- Page Popup: Trigger conditions + content
-- Version History: Auto-saved versions
+### 7.4.2 Native form builder, insert and reuse (also required)
+- Field types: Text, Email, Phone, Textarea, Dropdown, Checkbox, Radio, Hidden
+- Validation: required, email format
+- Consent checkbox support
+- Forms library: save, reuse, basic versioning
 
 ---
 
-*This PRD defines the complete product vision for Replica Pages as an AI-powered landing page builder. The core innovation — inspiration-first, multi-source synthesis via a chat interface — is what separates this from both traditional builders (Instapage) and generic AI builders (Lovable). Everything else (the visual editor, platform features, publishing infrastructure) is table stakes that must be built to Instapage-grade quality for the product to be credible in market.*
+## 7.5 Canonical submission payload and attribution
+- Canonical fields:
+  - first_name, last_name, email, phone
+  - company, title
+  - custom fields key-value
+  - consent fields
+  - page_id, page_name, page_slug, page_url
+  - utm_source, utm_medium, utm_campaign, utm_term, utm_content
+  - utm_page required, derived from slug or name
+  - referrer, landing_url
+  - timestamp, user_agent
+- UTM persistence:
+  - cookie or local storage TTL default 30 days
+
+---
+
+## 7.6 Integrations and routing
+- Zapier:
+  - signed webhook, retries, replay
+- Salesforce:
+  - OAuth, create Lead initially, field mapping, dedupe by email, retries
+
+---
+
+## 7.7 Scripts and allowlists
+- Global scripts, admin only:
+  - global header code
+  - global footer code
+- Page scripts, configured in builder:
+  - page header code
+  - page footer code
+- Allowlist:
+  - admin-managed domains and subdomains
+  - optional path constraints
+- Enforcement:
+  - CSP derived from allowlist
+- Clone behavior:
+  - cloning a page copies page scripts and form wiring
+
+---
+
+## 7.8 Pages library, folders, cloning
+- Pages saved in a library with folders.
+- Clone from library:
+  - layout and content
+  - page scripts
+  - existing-form mappings and selectors, plus native form placements
+  - routing settings
+  - publish settings except slug must be unique
+
+---
+
+## 7.9 Auth, users, provisioning, Google OAuth only
+
+### 7.9.1 Auth method
+- Sign in with Google OAuth is the only supported interactive login.
+
+### 7.9.2 Admin sign-up
+- First user to sign in with a new email domain creates a workspace and becomes admin.
+- Admin sets:
+  - allowed email domains
+  - invite policy for externals
+
+### 7.9.3 User management
+- Admin can:
+  - invite by email
+  - assign role
+  - remove users, access revoked immediately
+- Roles:
+  - Admin: domains, publishing, scripts allowlist, integrations, users
+  - Editor: pages, imports, form mapping, publish within allowed targets
+  - Viewer: read-only
+
+---
+
+## 8) Publishing system, destinations and required flows
+
+## 8.1 Publish target types
+The platform must implement all of these target families.
+
+### 8.1.1 Demo domain publishing
+- Provide a demo domain for testing and previews.
+- Intended for QA and internal review, not long-term production. :contentReference[oaicite:16]{index=16}
+
+### 8.1.2 Custom domain publishing via CNAME
+- Support connecting subdomains via CNAME and publishing pages there. :contentReference[oaicite:17]{index=17}
+- Include subdirectory publishing under that connected subdomain so a single connected subdomain can host many pages. :contentReference[oaicite:18]{index=18}
+
+### 8.1.3 Cloudflare CNAME compatibility
+- If customer uses Cloudflare, support the DNS-only requirement, and surface a clear warning when proxying is enabled. :contentReference[oaicite:19]{index=19}
+
+### 8.1.4 Naked domain and www handling
+- Prefer publishing to a subdomain, and support root domain via redirect strategy.
+- Support publishing to www when the customer chooses to repoint it and there is no conflicting record. :contentReference[oaicite:20]{index=20}
+
+### 8.1.5 WordPress publishing
+- Support a publishing mode where landing pages are served as a subdirectory of the main site, via a WordPress plugin style integration. :contentReference[oaicite:21]{index=21}
+- Include troubleshooting surface for common issues like caching and token misconfiguration. :contentReference[oaicite:22]{index=22}
+
+### 8.1.6 Drupal publishing
+- Support a publishing mode where landing pages are served as a subdirectory of the main site, via a Drupal module style integration. :contentReference[oaicite:23]{index=23}
+
+### 8.1.7 Webflow publishing
+- Support Webflow-friendly subdomain publishing (domain managed by IT, pages managed by Replica Pages).
+- Optional embedding:
+  - iframe embed safe default
+  - script embed advanced option, must respect CSP and embedding headers
+
+### 8.1.8 Webflow Data API CMS publishing, optional
+- Admin selects exactly one Webflow CMS collection.
+- Tool may create and update items only in that collection.
+- Tool may overwrite only items it created, marker field required, for example rp_page_id.
+- Tool must never modify other Webflow content.
+
+### 8.1.9 Reverse proxy path publishing, advanced
+- Provide a mode where customer routes a path prefix to Replica Pages via their proxy layer.
+- This is advanced and must be clearly labeled.
+
+---
+
+## 9) Publishing operations, required features
+
+### 9.1 Scheduling
+- Per page scheduling:
+  - publish at
+  - unpublish at
+  - schedule updates to go live at a specific time :contentReference[oaicite:24]{index=24}
+
+### 9.2 SSL and HTTPS
+- Automatic HTTPS for custom domain CNAME published pages where platform is the host.
+- Surface SSL provisioning state, allow up to 48 hours in UI messaging.
+- If customer has a CAA record, provide required guidance and support to add pki.goog when needed for certificate issuance. :contentReference[oaicite:25]{index=25}
+- For WordPress and Drupal publishing, SSL is owned by the CMS side. :contentReference[oaicite:26]{index=26}
+
+### 9.3 URL redirects
+Replica Pages must provide URL redirect capability as a first-class feature:
+- Create redirects within a publish target, for example:
+  - /old -> /new (301 or 302)
+- Redirect rules must apply for:
+  - custom domain publishing
+  - demo domain publishing
+  - reverse proxy mode
+- For WordPress and Drupal, support redirects via plugin/module configuration, or surface guidance and integrate if feasible.
+
+Reference point:
+- Instapage explicitly calls out redirects as an operational need and describes alternative methods when not native. Replica Pages should implement the redirect manager natively. :contentReference[oaicite:27]{index=27}
+
+### 9.4 Custom 404 pages
+- Support custom 404 configuration per domain or per publish target:
+  - Choose a published page as the 404 page for that domain or site. :contentReference[oaicite:28]{index=28}
+- WordPress and Drupal modes:
+  - Support mapping a published page as 404 via plugin/module configuration where possible. :contentReference[oaicite:29]{index=29}
+
+### 9.5 Security headers and embedding controls
+- Provide default security headers for hosted pages, including:
+  - HSTS
+  - X-Content-Type-Options
+  - X-Frame-Options or CSP frame-ancestors controls
+- Provide an admin setting per domain:
+  - Allow embedding (for iframe use cases) or deny embedding (clickjacking protection). :contentReference[oaicite:30]{index=30}
+
+---
+
+## 10) Admin Domains workflow, setup and verification
+
+### 10.1 Admin-only Domains area
+- Add domain or subdomain
+- Status: Draft, Pending DNS, Verifying, Active, Error
+- Disable domain
+
+### 10.2 Setup methods
+- Manual DNS setup for any DNS provider.
+- Provider-specific guided views for common providers (optional), not required to ship, but the workflow must handle the same outcomes.
+
+### 10.3 Records and conflicts
+- Show required records for:
+  - Verification (TXT)
+  - Traffic (CNAME preferred for subdomains, A record only when required by architecture)
+- Surface conflict detection and guidance:
+  - CNAME conflicts with A records at same name
+  - Cloudflare proxied versus DNS-only warning :contentReference[oaicite:31]{index=31}
+
+### 10.4 Verification loop
+- Verify TXT first, then traffic record.
+- Do not allow publishing to domain until Active.
+- Show last checked time, and clear missing record instructions.
+
+---
+
+## 11) Security requirements, right-sized
+- Tenant isolation: pages, assets, forms, submissions, integrations.
+- Encryption at rest for integration tokens.
+- Submission endpoint protections:
+  - rate limiting
+  - signed tokens to reduce spoofing
+- Script security:
+  - allowlist and CSP enforcement
+- Privacy controls:
+  - configurable submission storage and masking in UI
+
+---
+
+## 12) Data model, high level
+- Workspace, allowed email domains, policies
+- User, role, Google identity
+- Invite
+- Folder
+- Domain, status, required records, SSL status, embed policy
+- Page, versions, scripts, publish config, schedule config
+- Form, versions
+- PageFormBinding:
+  - native placements
+  - hooked form selectors and mappings
+- Submission, delivery attempts
+- Integrations: Zapier, Salesforce, Webflow
+
+---
+
+## 13) Success metrics
+- Time to first published page.
+- Time to first successful submission from an imported existing form.
+- Submission delivery success rate.
+- Percentage of submissions with utm_page, target 100 percent.
+- Domain verification success rate.
+- Publish success rate by target type: custom domain, demo, WordPress, Drupal, Webflow.
+- Scheduling reliability: percent scheduled publishes executed within acceptable window.
+
+---
+
+## 14) Rollout plan
+
+### Phase 1, MVP
+- React SPA admin app using a standard free SaaS component library.
+- Google OAuth sign-in, invites, roles.
+- Drag and drop editor, responsive-by-design.
+- HTML import with Custom HTML fallback.
+- Existing form mapping and hooking.
+- Native forms and forms library.
+- Zapier integration.
+- UTM tracking and utm_page.
+- Pages library, folders, cloning.
+- Scripts allowlist, global scripts admin-only, page scripts in builder, CSP.
+- Domains admin workflow with verification.
+- Publishing:
+  - Demo domain publishing
+  - Custom domain via CNAME publishing with subdirectories
+  - Scheduling
+  - Basic 404 and redirects support
+  - Embedding controls and headers
+
+### Phase 2
+- Salesforce integration.
+- WordPress publishing mode.
+- Drupal publishing mode.
+- Cloudflare-specific enhanced diagnostics.
+- SSL CAA guidance and automation.
+
+### Phase 3
+- Webflow Data API CMS publishing with restricted overwrite model.
+- Reverse proxy path publishing.
+- Self-hosting GA packaging.
+
+---
+
+## 15) Acceptance test checklist
+
+### UI and auth
+- Client-rendered React SPA, consistent use of chosen component library.
+- Admin self-signup with Google.
+- Invite user, user joins via Google.
+- Remove user, access revoked.
+
+### Import with existing form mapping
+- Import HTML with a form.
+- Detect form, map fields.
+- Publish to demo domain, submit, verify payload and delivery.
+- Publish to custom domain, submit, verify delivery.
+
+### Native form
+- Add a native form to a page, publish, submit, verify delivery.
+
+### Publishing targets
+- Demo domain works for preview and QA. :contentReference[oaicite:32]{index=32}
+- Custom domain CNAME works, subdirectory paths work. :contentReference[oaicite:33]{index=33}
+- Cloudflare DNS-only guidance surfaced when proxied. :contentReference[oaicite:34]{index=34}
+- Naked domain redirect strategy supported. :contentReference[oaicite:35]{index=35}
+- Scheduling publishes and unpublishes execute correctly. :contentReference[oaicite:36]{index=36}
+- Custom 404 configuration works. :contentReference[oaicite:37]{index=37}
+- Redirect manager works for old to new paths. :contentReference[oaicite:38]{index=38}
+- Embedding headers can be toggled to allow or deny iframe usage. :contentReference[oaicite:39]{index=39}
